@@ -242,6 +242,97 @@ async function verifyFirebaseToken(
 }
 
 
+ 
+// ======================================================
+// SERVER-CONTROLLED COIN SPENDING
+// ======================================================
+
+const COIN_PURCHASES = {
+  "GST CBT Practice": 10,
+  "Exam Attempt": 10,
+  "Practice Attempt": 10,
+  "Leaderboard Access": 50
+};
+
+app.post("/api/coins/spend", verifyFirebaseToken, async (req, res) => {
+  const uid = req.firebaseUser.uid;
+  const reason = String(req.body?.reason || "");
+  const requestId = String(req.body?.requestId || "");
+
+  if (!Object.prototype.hasOwnProperty.call(COIN_PURCHASES, reason)) {
+    return res.status(400).json({ msg: "This coin purchase is not supported." });
+  }
+  if (!/^[a-f0-9-]{20,80}$/i.test(requestId)) {
+    return res.status(400).json({ msg: "A valid request ID is required." });
+  }
+
+  const amount = COIN_PURCHASES[reason];
+  const userRef = db.collection("users").doc(uid);
+  const transactionRef = db.collection("coinTransactions").doc(uid + "_" + requestId);
+
+  try {
+    const result = await db.runTransaction(async transaction => {
+      const [userSnap, previousSnap] = await Promise.all([
+        transaction.get(userRef),
+        transaction.get(transactionRef)
+      ]);
+
+      if (!userSnap.exists) return { status: "missing" };
+      const userData = userSnap.data();
+
+      if (previousSnap.exists) {
+        const previous = previousSnap.data();
+        if (previous.uid !== uid || previous.reason !== reason) return { status: "conflict" };
+        return {
+          status: "duplicate",
+          premium: previous.premium === true,
+          balance: Number(userData.coins || 0)
+        };
+      }
+
+      if (userData.premium === true || userData.premium === "true") {
+        transaction.create(transactionRef, {
+          uid, type: "spend", reason, amount: 0, premium: true,
+          createdAt: admin.firestore.FieldValue.serverTimestamp()
+        });
+        return { status: "premium", balance: Number(userData.coins || 0) };
+      }
+
+      const balance = Number(userData.coins ?? 0);
+      if (!Number.isSafeInteger(balance) || balance < 0) return { status: "invalid_balance" };
+      if (balance < amount) return { status: "insufficient", balance, required: amount };
+
+      const newBalance = balance - amount;
+      transaction.update(userRef, { coins: newBalance });
+      transaction.create(transactionRef, {
+        uid, type: "spend", reason, amount, premium: false,
+        balanceAfter: newBalance,
+        createdAt: admin.firestore.FieldValue.serverTimestamp()
+      });
+      return { status: "success", balance: newBalance };
+    });
+
+    if (result.status === "missing") return res.status(404).json({ msg: "Your FundsIQ profile could not be found." });
+    if (result.status === "conflict") return res.status(409).json({ msg: "This request ID was already used for another action." });
+    if (result.status === "invalid_balance") return res.status(409).json({ msg: "Your coin balance needs account support." });
+    if (result.status === "insufficient") {
+      return res.status(402).json({ msg: "You do not have enough coins.", balance: result.balance, required: result.required });
+    }
+
+    return res.json({
+      success: true,
+      premium: result.premium === true || result.status === "premium",
+      balance: result.balance,
+      duplicate: result.status === "duplicate"
+    });
+  } catch (error) {
+    console.error("Coin spending error:", error);
+    return res.status(500).json({ msg: "Unable to complete your coin payment." });
+  }
+});
+
+
+
 // ======================================================
 // REGISTER
 // ======================================================
