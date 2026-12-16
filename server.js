@@ -1071,7 +1071,7 @@ app.get(
       res.json({
 
         premium:
-          userData.premium === true
+          userData.premium === true || userData.premium === "true"
 
       });
 
@@ -1153,7 +1153,7 @@ app.post(
         userSnap.data();
 
       if (
-        userData.premium === true
+        userData.premium === true || userData.premium === "true"
       ) {
 
         return res.status(400).json({
