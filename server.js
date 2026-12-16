@@ -1892,8 +1892,12 @@ app.post(
           .digest("hex");
 
 
+      const expectedSignature = Buffer.from(hash, "hex");
+      const receivedSignature = Buffer.from(String(signature), "hex");
+
       if (
-        hash !== signature
+        receivedSignature.length !== expectedSignature.length ||
+        !crypto.timingSafeEqual(expectedSignature, receivedSignature)
       ) {
 
         return res.sendStatus(401);
@@ -1925,9 +1929,6 @@ app.post(
       );
 
 
-      res.sendStatus(200);
-
-
       if (
         event.event ===
         "charge.success"
@@ -1937,7 +1938,7 @@ app.post(
           event.data;
 
         if (!transaction) {
-          return;
+          return res.sendStatus(400);
         }
 
 
@@ -1996,9 +1997,12 @@ app.post(
             error
           );
 
+          // Non-2xx response allows Paystack to retry fulfillment.
+          return res.sendStatus(500);
+
         }
 
-        return;
+        return res.sendStatus(200);
 
       }
 
@@ -2013,7 +2017,7 @@ app.post(
           "Successful"
         );
 
-        return;
+        return res.sendStatus(200);
 
       }
 
@@ -2028,7 +2032,7 @@ app.post(
           "Failed"
         );
 
-        return;
+        return res.sendStatus(200);
 
       }
 
@@ -2043,9 +2047,12 @@ app.post(
           "Reversed"
         );
 
-        return;
+        return res.sendStatus(200);
 
       }
+
+      // Acknowledge valid event types that FundsIQ does not process.
+      return res.sendStatus(200);
 
     } catch (error) {
 
