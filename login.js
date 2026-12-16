@@ -44,7 +44,7 @@ loginForm.addEventListener("submit", async (e) => {
             try {
                 const pendingDetails = JSON.parse(pendingRaw);
                 const token = await credential.user.getIdToken(true);
-                const setupResponse = await fetch("https://fundsiq-api.onrender.com/api/account/initialize", {
+                const setupResponse = await fetch("https://fundsiq-staging-api.onrender.com/api/account/initialize", {
                     method: "POST",
                     headers: {
                         "Content-Type": "application/json",
