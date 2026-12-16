@@ -8,8 +8,6 @@ import {
 import {
     doc,
     getDoc,
-    updateDoc,
-    increment
 } from "https://www.gstatic.com/firebasejs/12.16.0/firebase-firestore.js";
 
 
@@ -120,58 +118,63 @@ SPEND COINS
 
 async function spendCoins(amount, reason = "Purchase") {
     const user = auth.currentUser;
-
     if (!user) {
-
-        await showModal({
-            type: "warning",
-            title: "Login Required",
-            message: "Please login to continue."
-        });
-
+        await showModal({ type: "warning", title: "Login Required", message: "Please log in to use your coins." });
         return false;
     }
 
-    const premium = await isPremiumUser();
+    amount = Number(amount);
+    const allowed = {
+        "GST CBT Practice": 10,
+        "Exam Attempt": 10,
+        "Practice Attempt": 10,
+        "Leaderboard Access": 50
+    };
+    if (!Object.prototype.hasOwnProperty.call(allowed, reason) || allowed[reason] !== amount) {
+        await showModal({ type: "error", title: "Unsupported Coin Action", message: "This coin action is not available." });
+        return false;
+    }
 
-    if (premium) return true;
+    try {
+        const token = await user.getIdToken();
+        const response = await fetch("https://fundsiq-api.onrender.com/api/coins/spend", {
+            method: "POST",
+            headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+            body: JSON.stringify({ reason, requestId: crypto.randomUUID() })
+        });
+        const data = await response.json();
 
-    const userRef = doc(db, "users", user.uid);
-    const snap = await getDoc(userRef);
+        if (!response.ok) {
+            if (response.status === 402) {
+                await showModal({
+                    type: "warning",
+                    title: "You're Short on Coins",
+                    message: "You need more coins to start this activity.",
+                    details: `Required: ${data.required} coins\nYour balance: ${data.balance} coins`
+                });
+            } else {
+                await showModal({
+                    type: "error",
+                    title: "Coin Payment Unavailable",
+                    message: data.msg || "We couldn't complete this coin payment.",
+                    details: "Please try again when your connection is stable."
+                });
+            }
+            return false;
+        }
 
-    if (!snap.exists()) {
-
+        updateCoinDisplay().catch(error => console.error("Coin display refresh error:", error));
+        return true;
+    } catch (error) {
+        console.error("Coin spending error:", error);
         await showModal({
             type: "error",
-            title: "Profile Not Found",
-            message: "We couldn't find your FundsIQ account profile."
+            title: "Connection Issue",
+            message: "We couldn't confirm your coin payment.",
+            details: "Please check your connection and try again."
         });
-
         return false;
     }
-
-    const currentCoins = snap.data().coins ?? 0;
-
-    if (currentCoins < amount) {
-
-        await showModal({
-            type: "warning",
-            title: "Insufficient Coins",
-            message: "You don't have enough coins to complete this action.",
-            details: `Required: ${amount} coins\nYour balance: ${currentCoins} coins`,
-            buttonText: "Okay"
-        });
-
-        return false;
-    }
-
-    await updateDoc(userRef, {
-        coins: increment(-amount)
-    });
-
-    await updateCoinDisplay();
-
-    return true;
 }
 
 
@@ -179,50 +182,13 @@ async function spendCoins(amount, reason = "Purchase") {
 REWARD COINS
 ========================================================================= */
 
-async function rewardCoins(amount, reason = "Reward") {
-    const user = auth.currentUser;
-
-    if (!user) {
-
-        await showModal({
-            type: "warning",
-            title: "Login Required",
-            message: "Please login to receive your reward."
-        });
-
-        return false;
-    }
-
-    try {
-        const userRef = doc(db, "users", user.uid);
-
-        await updateDoc(userRef, {
-            coins: increment(amount)
-        });
-
-        await updateCoinDisplay();
-
-        await showModal({
-            type: "success",
-            title: "Coins Received!",
-            message: `Congratulations! You received ${amount} coins.`,
-            details: reason,
-            buttonText: "Awesome!"
-        });
-
-        return true;
-
-    } catch (error) {
-        console.error("Reward coins error:", error);
-
-        await showModal({
-            type: "error",
-            title: "Reward Failed",
-            message: "We couldn't add your coins. Please try again."
-        });
-
-        return false;
-    }
+async function rewardCoins() {
+    await showModal({
+        type: "info",
+        title: "Rewards Are Being Protected",
+        message: "Coin rewards are temporarily unavailable while reward activity is verified."
+    });
+    return false;
 }
 
 
