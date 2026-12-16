@@ -35,19 +35,6 @@ async function initializeAccount(user, details) {
     return data;
 }
 
-async function finishPendingSetup() {
-    const user = auth.currentUser;
-    const raw = localStorage.getItem(PENDING_KEY);
-    if (!user || !raw) throw new Error("No saved account setup is available on this device.");
-    let details;
-    try {
-        details = JSON.parse(raw);
-    } catch {
-        throw new Error("Saved setup details are damaged. Please contact FundsIQ support.");
-    }
-    return initializeAccount(user, details);
-}
-
 if (signupBtn) {
     onAuthStateChanged(auth, user => {
         const pending = user && localStorage.getItem(PENDING_KEY);
@@ -66,6 +53,16 @@ if (signupBtn) {
         signupBtn.disabled = true;
         const existingUser = auth.currentUser;
         const savedPending = existingUser && localStorage.getItem(PENDING_KEY);
+
+        if (existingUser && !savedPending) {
+            signupBtn.disabled = false;
+            await showModal({
+                type: "info",
+                title: "Already Signed In",
+                message: "This device is already signed in. Please continue to your account instead of creating another one."
+            });
+            return;
+        }
 
         try {
             let user;
