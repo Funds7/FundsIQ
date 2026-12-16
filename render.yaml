@@ -2,6 +2,7 @@ services:
   - type: web
     name: fundsiq-staging-api
     runtime: node
+    plan: free
     branch: security/coin-spending-api
     rootDir: .
     buildCommand: npm install
