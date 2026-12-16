@@ -1,62 +1,30 @@
-import { auth, db } from "./firebase.js";
+import { auth } from "./firebase.js";
 import { showModal } from "./modals.js";
 
 import {
     createUserWithEmailAndPassword
 } from "https://www.gstatic.com/firebasejs/12.16.0/firebase-auth.js";
 
-import {
-    doc,
-    serverTimestamp,
-    collection,
-    query,
-    where,
-    getDocs,
-    runTransaction,
-    increment
-} from "https://www.gstatic.com/firebasejs/12.16.0/firebase-firestore.js";
-
-"use strict";
-
-
-// ==========================================
-// AUTO-FILL REFERRAL CODE FROM URL
-// ==========================================
+const API_URL = "https://fundsiq-api.onrender.com";
 
 document.addEventListener("DOMContentLoaded", () => {
     const params = new URLSearchParams(window.location.search);
-    const ref = params.get("ref");
     const referralInput = document.getElementById("referralCode");
+    const referralCode = params.get("ref");
 
-    if (ref && referralInput) {
-        referralInput.value = ref.trim().toUpperCase();
+    if (referralCode && referralInput) {
+        referralInput.value = referralCode.trim().toUpperCase();
     }
 });
-
-
-// ==========================================
-// SIGNUP
-// ==========================================
 
 const signupBtn = document.getElementById("signupBtn");
 
 if (signupBtn) {
-
     signupBtn.addEventListener("click", async () => {
-
         const name = document.getElementById("name").value.trim();
         const email = document.getElementById("email").value.trim().toLowerCase();
         const password = document.getElementById("password").value;
-
-        const referralCode = document
-            .getElementById("referralCode")
-            .value.trim()
-            .toUpperCase();
-
-
-        // ======================================
-        // VALIDATION
-        // ======================================
+        const referralCode = document.getElementById("referralCode").value.trim().toUpperCase();
 
         if (!name || !email || !password) {
             await showModal({
@@ -76,215 +44,61 @@ if (signupBtn) {
             return;
         }
 
-
         signupBtn.disabled = true;
         signupBtn.textContent = "Creating Account...";
 
-
         try {
+            const credential = await createUserWithEmailAndPassword(auth, email, password);
+            const user = credential.user;
+            const token = await user.getIdToken(true);
 
-            // ==================================
-            // CREATE FIREBASE AUTH ACCOUNT
-            // ==================================
-
-            const userCredential =
-                await createUserWithEmailAndPassword(
-                    auth,
-                    email,
-                    password
-                );
-
-            const user = userCredential.user;
-
-
-            // ==================================
-            // FIND REFERRER
-            // ==================================
-
-            let referrerUid = null;
-            let validReferralCode = "";
-
-            if (referralCode) {
-
-                const usersRef = collection(db, "users");
-
-                const referralQuery = query(
-                    usersRef,
-                    where("referralCode", "==", referralCode)
-                );
-
-                const referralSnapshot = await getDocs(referralQuery);
-
-                if (!referralSnapshot.empty) {
-
-                    const referrerDoc = referralSnapshot.docs[0];
-
-                    if (referrerDoc.id !== user.uid) {
-                        referrerUid = referrerDoc.id;
-                        validReferralCode = referralCode;
-                    }
-                }
-            }
-
-
-            // ==================================
-            // FIRESTORE TRANSACTION
-            // ==================================
-
-            await runTransaction(db, async (transaction) => {
-
-                const newUserRef = doc(db, "users", user.uid);
-
-                // CREATE NEW USER
-
-                transaction.set(newUserRef, {
-
-                    uid: user.uid,
-                    name: name,
-                    email: email,
-
-                    // WELCOME BONUS
-                    coins: 20,
-
-                    role: "student",
-                    completedTests: 0,
-                    totalScore: 0,
-                    studyStreak: 0,
-
-                    // REFERRAL INFORMATION
-                    totalReferrals: 0,
-                    referredBy: validReferralCode,
-
-                    // PREMIUM / COMMISSION
-                    totalEarnings: 0,
-                    commissionBalance: 0,
-                    premiumReferrals: 0,
-
-                    createdAt: serverTimestamp()
-
-                });
-
-
-                // REWARD REFERRER
-
-                if (referrerUid) {
-
-                    const referrerRef = doc(db, "users", referrerUid);
-
-                    transaction.update(referrerRef, {
-
-                        coins: increment(10),
-                        totalReferrals: increment(1)
-
-                    });
-
-
-                    // REFERRAL ACTIVITY
-
-                    const activityRef = doc(
-                        collection(db, "users", referrerUid, "referrals")
-                    );
-
-                    transaction.set(activityRef, {
-
-                        friendName: name,
-                        value: "+10 🪙",
-                        type: "coin_referral",
-                        referredUserId: user.uid,
-                        referralCode: validReferralCode,
-                        timestamp: serverTimestamp()
-
-                    });
-
-                }
-
+            const response = await fetch(`${API_URL}/api/account/initialize`, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Authorization": `Bearer ${token}`
+                },
+                body: JSON.stringify({ name, referralCode })
             });
 
+            const data = await response.json();
 
-            // ==================================
-            // SUCCESS MESSAGE
-            // ==================================
-
-            if (referrerUid) {
-
-                await showModal({
-                    type: "success",
-                    title: "Account Created!",
-                    message: "Welcome to FundsIQ! Your account is ready.",
-                    details:
-                        "You received 20 welcome coins 🪙\n\n" +
-                        "Your referral was successfully recorded.\n" +
-                        "Your referrer earned 10 coins 🪙",
-                    buttonText: "Continue to Login"
-                });
-
-            } else {
-
-                await showModal({
-                    type: "success",
-                    title: "Account Created!",
-                    message: "Welcome to FundsIQ! Your account is ready.",
-                    details: "You received 20 welcome coins 🪙",
-                    buttonText: "Continue to Login"
-                });
-
+            if (!response.ok || !data.success) {
+                throw new Error(data.msg || "Your account was created, but setup could not be completed. Please contact support before trying to sign up again.");
             }
 
+            await showModal({
+                type: "success",
+                title: "Account Created!",
+                message: "Welcome to FundsIQ! Your account is ready.",
+                details: data.referralAwarded
+                    ? "You received 20 welcome coins 🪙\nYour referrer also received 10 coins."
+                    : "You received 20 welcome coins 🪙",
+                buttonText: "Continue"
+            });
 
-            // ==================================
-            // GO TO LOGIN
-            // ==================================
-
-            window.location.href = "login.html";
-
-
+            window.location.href = "index.html";
         } catch (error) {
-
             console.error("Signup error:", error);
 
-            // FIREBASE ERROR HANDLING
+            let title = "Signup Failed";
+            let message = error.message || "Something went wrong. Please try again.";
 
             if (error.code === "auth/email-already-in-use") {
-
-                await showModal({
-                    type: "error",
-                    title: "Email Already Registered",
-                    message: "An account already exists with this email address."
-                });
-
+                title = "Email Already Registered";
+                message = "An account already exists with this email address.";
             } else if (error.code === "auth/weak-password") {
-
-                await showModal({
-                    type: "error",
-                    title: "Weak Password",
-                    message: "Please use a password with at least 6 characters."
-                });
-
+                title = "Weak Password";
+                message = "Please use a password with at least 6 characters.";
             } else if (error.code === "auth/invalid-email") {
-
-                await showModal({
-                    type: "error",
-                    title: "Invalid Email",
-                    message: "Please enter a valid email address."
-                });
-
-            } else {
-
-                await showModal({
-                    type: "error",
-                    title: "Signup Failed",
-                    message: error.message || "Something went wrong. Please try again."
-                });
-
+                title = "Invalid Email";
+                message = "Please enter a valid email address.";
             }
 
+            await showModal({ type: "error", title, message });
         } finally {
-
             signupBtn.disabled = false;
             signupBtn.textContent = "Create Account";
-
         }
-
     });
-
-    }
+}
