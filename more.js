@@ -15,7 +15,7 @@ import {
 FUNDSIQ API
 ========================================================================= */
 
-const API_URL = "https://fundsiq-api.onrender.com";
+const API_URL = "https://fundsiq-staging-api.onrender.com";
 
 
 /* =========================================================================
@@ -138,7 +138,7 @@ async function spendCoins(amount, reason = "Purchase") {
 
     try {
         const token = await user.getIdToken();
-        const response = await fetch("https://fundsiq-api.onrender.com/api/coins/spend", {
+        const response = await fetch("https://fundsiq-staging-api.onrender.com/api/coins/spend", {
             method: "POST",
             headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
             body: JSON.stringify({ reason, requestId: crypto.randomUUID() })
