@@ -28,7 +28,6 @@ services:
   - type: web
     name: fundsiq-staging-web
     runtime: static
-    plan: free
     branch: staging/frontend-isolated
     rootDir: .
     buildCommand: ""
