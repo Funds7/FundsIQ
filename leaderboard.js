@@ -77,11 +77,15 @@ async function loadLeaderboard() {
 
         if (list) {
 
+            const errorCode = error?.code || "unknown";
             list.innerHTML = `
                 <div class="leader-empty">
                     Unable to load leaderboard.
                     <br>
                     Please try again.
+                    <small style="display:block;margin-top:8px;opacity:.7">
+                        Error: ${escapeHTML(errorCode)}
+                    </small>
                 </div>
             `;
         }
