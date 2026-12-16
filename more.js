@@ -48,7 +48,7 @@ CHECK PREMIUM STATUS
 
 async function isPremiumUser() {
     const userData = await getUserData();
-    return userData?.premium === true;
+    return userData?.premium === true || userData?.premium === "true";
 }
 
 
