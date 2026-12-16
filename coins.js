@@ -123,7 +123,7 @@ async function spendCoins(amount, reason = "Purchase") {
 
     try {
         const token = await user.getIdToken();
-        const response = await fetch("https://fundsiq-api.onrender.com/api/coins/spend", {
+        const response = await fetch("https://fundsiq-staging-api.onrender.com/api/coins/spend", {
             method: "POST",
             headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
             body: JSON.stringify({ reason, requestId: crypto.randomUUID() })
