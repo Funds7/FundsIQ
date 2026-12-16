@@ -112,6 +112,7 @@ async function spendCoins(amount, reason = "Purchase") {
     const allowed = {
         "GST CBT Practice": 10,
         "Exam Attempt": 10,
+        "Quiz Attempt": 10,
         "Practice Attempt": 10,
         "Leaderboard Access": 50
     };
