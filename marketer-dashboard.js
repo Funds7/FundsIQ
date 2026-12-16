@@ -35,7 +35,7 @@ import {
 // ============================================================================
 
 const API_BASE =
-    "https://fundsiq-api.onrender.com";
+    "https://fundsiq-staging-api.onrender.com";
 
 const MINIMUM_WITHDRAWAL =
     2000;
