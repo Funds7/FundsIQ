@@ -3,7 +3,7 @@ services:
     name: fundsiq-staging-api
     runtime: node
     plan: free
-    branch: security/coin-spending-api
+    branch: staging/frontend-isolated
     rootDir: .
     buildCommand: npm install
     startCommand: npm start
@@ -19,8 +19,18 @@ services:
       - key: JWT_SECRET
         generateValue: true
       - key: FRONTEND_URL
-        sync: false
+        value: https://fundsiq-staging-web.onrender.com
       - key: PAYSTACK_SECRET_KEY
         sync: false
       - key: ADMIN_EMAILS
         sync: false
+
+  - type: web
+    name: fundsiq-staging-web
+    runtime: static
+    plan: free
+    branch: staging/frontend-isolated
+    rootDir: .
+    buildCommand: ""
+    staticPublishPath: .
+    autoDeploy: false
