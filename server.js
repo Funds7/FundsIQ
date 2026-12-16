@@ -353,14 +353,27 @@ app.post("/api/account/initialize", verifyFirebaseToken, async (req, res) => {
     let validReferralCode = "";
 
     if (referralCode) {
-      const referralQuery = await db.collection("users")
+      // Existing personal referral codes are stored on users/{uid}.
+      const userCodeQuery = await db.collection("users")
         .where("referralCode", "==", referralCode)
         .limit(1)
         .get();
 
-      if (!referralQuery.empty && referralQuery.docs[0].id !== uid) {
-        referrerRef = referralQuery.docs[0].ref;
+      if (!userCodeQuery.empty && userCodeQuery.docs[0].id !== uid) {
+        referrerRef = userCodeQuery.docs[0].ref;
         validReferralCode = referralCode;
+      } else {
+        // Marketer referral codes are also registered in referralCodes/{code}.
+        const marketerCodeSnap = await db.collection("referralCodes").doc(referralCode).get();
+        const marketerUid = marketerCodeSnap.exists ? String(marketerCodeSnap.data().uid || "") : "";
+        if (marketerUid && marketerUid !== uid) {
+          const marketerUserRef = db.collection("users").doc(marketerUid);
+          const marketerUserSnap = await marketerUserRef.get();
+          if (marketerUserSnap.exists) {
+            referrerRef = marketerUserRef;
+            validReferralCode = referralCode;
+          }
+        }
       }
     }
 
