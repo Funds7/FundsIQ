@@ -33,11 +33,42 @@ loginForm.addEventListener("submit", async (e) => {
 
     try {
 
-        await signInWithEmailAndPassword(
+        const credential = await signInWithEmailAndPassword(
             auth,
             email,
             password
         );
+
+        const pendingRaw = localStorage.getItem("fundsiq_pending_account_setup");
+        if (pendingRaw) {
+            try {
+                const pendingDetails = JSON.parse(pendingRaw);
+                const token = await credential.user.getIdToken(true);
+                const setupResponse = await fetch("https://fundsiq-api.onrender.com/api/account/initialize", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "Authorization": `Bearer ${token}`
+                    },
+                    body: JSON.stringify(pendingDetails)
+                });
+                const setupData = await setupResponse.json().catch(() => ({}));
+                if (!setupResponse.ok || !setupData.success) {
+                    throw new Error(setupData.msg || "Account setup is still incomplete.");
+                }
+                localStorage.removeItem("fundsiq_pending_account_setup");
+            } catch (setupError) {
+                console.error("Pending account setup recovery failed:", setupError);
+                await showModal({
+                    type: "warning",
+                    title: "Finish Setting Up Your Account",
+                    message: "Your sign-in succeeded, but your FundsIQ profile still needs setup. We'll take you to the secure retry page.",
+                    details: setupError.message
+                });
+                window.location.href = "signup.html";
+                return;
+            }
+        }
 
         await showModal({
             type: "success",
