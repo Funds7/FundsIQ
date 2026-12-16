@@ -1,7 +1,7 @@
 import { auth } from "./firebase.js";
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/12.16.0/firebase-auth.js";
 
-const API_URL = "https://fundsiq-api.onrender.com";
+const API_URL = "https://fundsiq-staging-api.onrender.com";
 const ADMIN_EMAIL = "fundsiqofficial@gmail.com";
 
 const statusBox = document.getElementById("status");
