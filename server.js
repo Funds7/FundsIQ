@@ -497,6 +497,78 @@ app.post("/api/account/initialize", verifyFirebaseToken, async (req, res) => {
 
 
 // ======================================================
+// SECURE LEADERBOARD DATA
+// ======================================================
+
+const LEADERBOARD_SCORE_FIELDS = new Set([
+  "totalScore",
+  "gst101Score",
+  "gst102Score",
+  "gst103Score",
+  "gst111Score",
+  "gst112Score",
+  "gst113Score",
+  "gst114Score"
+]);
+
+app.get("/api/leaderboard", verifyFirebaseToken, async (req, res) => {
+  const uid = req.firebaseUser.uid;
+  const field = String(req.query.field || "totalScore");
+
+  if (!LEADERBOARD_SCORE_FIELDS.has(field)) {
+    return res.status(400).json({ msg: "Invalid leaderboard category." });
+  }
+
+  try {
+    const viewerSnap = await db.collection("users").doc(uid).get();
+
+    if (!viewerSnap.exists) {
+      return res.status(404).json({ msg: "Your FundsIQ profile was not found." });
+    }
+
+    const viewerData = viewerSnap.data() || {};
+    const isPremium =
+      viewerData.premium === true ||
+      viewerData.premium === "true";
+
+    let rankingQuery = db.collection("users").orderBy(field, "desc");
+    if (!isPremium) rankingQuery = rankingQuery.limit(3);
+
+    const rankingSnap = await rankingQuery.get();
+    const ranking = rankingSnap.docs.map(doc => {
+      const data = doc.data() || {};
+      const item = {
+        id: doc.id,
+        name: String(data.name || "Anonymous").slice(0, 80)
+      };
+
+      // Scores are returned only to Premium viewers.
+      if (isPremium) {
+        const score = Number(data[field] || 0);
+        item.score = Number.isFinite(score) ? score : 0;
+      }
+
+      return item;
+    });
+
+    return res.json({
+      success: true,
+      premium: isPremium,
+      viewer: {
+        id: uid,
+        name: String(viewerData.name || "Anonymous").slice(0, 80),
+        premium: isPremium
+      },
+      users: ranking
+    });
+  } catch (error) {
+    console.error("Leaderboard API error:", error);
+    return res.status(500).json({ msg: "Unable to load leaderboard." });
+  }
+});
+
+
+// ======================================================
 // REGISTER
 // ======================================================
 
