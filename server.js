@@ -118,7 +118,7 @@ const FRONTEND_URL =
 
 const PUBLIC_API_URL =
   (process.env.PUBLIC_API_URL || process.env.RENDER_EXTERNAL_URL ||
-    "https://fundsiq-api.onrender.com").replace(/\\/$/, "");
+    "https://fundsiq-api.onrender.com").replace(/\/$/, "");
 
 const PAYSTACK_CALLBACK_URL =
   PUBLIC_API_URL + "/api/payments/paystack/callback";
