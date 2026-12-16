@@ -1957,7 +1957,7 @@ app.post(
 
           } catch (error) {
 
-            return;
+            return res.sendStatus(400);
 
           }
 
@@ -1970,7 +1970,7 @@ app.post(
           "FundsIQ Premium"
         ) {
 
-          return;
+          return res.sendStatus(200);
 
         }
 
