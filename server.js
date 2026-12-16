@@ -335,6 +335,135 @@ app.post("/api/coins/spend", verifyFirebaseToken, async (req, res) => {
 
 
 // ======================================================
+// SECURE FIREBASE ACCOUNT INITIALIZATION + SIGNUP REWARDS
+// ======================================================
+
+app.post("/api/account/initialize", verifyFirebaseToken, async (req, res) => {
+  const uid = req.firebaseUser.uid;
+  const email = String(req.firebaseUser.email || "").trim().toLowerCase();
+  const name = String(req.body?.name || "").trim().slice(0, 80);
+  const referralCode = String(req.body?.referralCode || "").trim().toUpperCase().slice(0, 40);
+
+  if (!email || !name) {
+    return res.status(400).json({ msg: "A valid account name and email are required." });
+  }
+
+  try {
+    let referrerRef = null;
+    let validReferralCode = "";
+
+    if (referralCode) {
+      const referralQuery = await db.collection("users")
+        .where("referralCode", "==", referralCode)
+        .limit(1)
+        .get();
+
+      if (!referralQuery.empty && referralQuery.docs[0].id !== uid) {
+        referrerRef = referralQuery.docs[0].ref;
+        validReferralCode = referralCode;
+      }
+    }
+
+    const userRef = db.collection("users").doc(uid);
+    const welcomeTxnRef = db.collection("coinTransactions").doc(uid + "_welcome_bonus");
+    const referralTxnRef = referrerRef
+      ? db.collection("coinTransactions").doc(referrerRef.id + "_referral_" + uid)
+      : null;
+    const referralActivityRef = referrerRef
+      ? referrerRef.collection("referrals").doc("signup_" + uid)
+      : null;
+
+    const result = await db.runTransaction(async transaction => {
+      const [userSnap, welcomeSnap, referrerSnap, referralTxnSnap, activitySnap] = await Promise.all([
+        transaction.get(userRef),
+        transaction.get(welcomeTxnRef),
+        referrerRef ? transaction.get(referrerRef) : Promise.resolve(null),
+        referralTxnRef ? transaction.get(referralTxnRef) : Promise.resolve(null),
+        referralActivityRef ? transaction.get(referralActivityRef) : Promise.resolve(null)
+      ]);
+
+      if (userSnap.exists) return { status: "already_initialized", coins: Number(userSnap.data().coins || 0) };
+      if (welcomeSnap.exists) return { status: "reward_conflict" };
+
+      transaction.create(userRef, {
+        uid,
+        name,
+        email,
+        coins: 20,
+        role: "student",
+        completedTests: 0,
+        totalScore: 0,
+        studyStreak: 0,
+        totalReferrals: 0,
+        referredBy: validReferralCode,
+        totalEarnings: 0,
+        commissionBalance: 0,
+        premiumReferrals: 0,
+        createdAt: admin.firestore.FieldValue.serverTimestamp()
+      });
+
+      transaction.create(welcomeTxnRef, {
+        uid,
+        type: "welcome_bonus",
+        reason: "Account creation",
+        amount: 20,
+        balanceAfter: 20,
+        createdAt: admin.firestore.FieldValue.serverTimestamp()
+      });
+
+      let referralAwarded = false;
+      if (referrerRef && referrerSnap?.exists && !referralTxnSnap?.exists && !activitySnap?.exists) {
+        const referrerData = referrerSnap.data();
+        const currentCoins = Number(referrerData.coins ?? 0);
+        const currentReferrals = Number(referrerData.totalReferrals ?? 0);
+
+        if (Number.isSafeInteger(currentCoins) && currentCoins >= 0 &&
+            Number.isSafeInteger(currentReferrals) && currentReferrals >= 0) {
+          const nextBalance = currentCoins + 10;
+          transaction.update(referrerRef, {
+            coins: nextBalance,
+            totalReferrals: currentReferrals + 1
+          });
+          transaction.create(referralTxnRef, {
+            uid: referrerRef.id,
+            referredUserId: uid,
+            type: "referral_bonus",
+            reason: "Successful referral signup",
+            amount: 10,
+            balanceAfter: nextBalance,
+            createdAt: admin.firestore.FieldValue.serverTimestamp()
+          });
+          transaction.create(referralActivityRef, {
+            friendName: name,
+            value: "+10 🪙",
+            type: "coin_referral",
+            referredUserId: uid,
+            referralCode: validReferralCode,
+            timestamp: admin.firestore.FieldValue.serverTimestamp()
+          });
+          referralAwarded = true;
+        }
+      }
+
+      return { status: "created", coins: 20, referralAwarded };
+    });
+
+    if (result.status === "reward_conflict") {
+      return res.status(409).json({ msg: "Account reward record needs support. Please contact FundsIQ support." });
+    }
+
+    return res.status(result.status === "created" ? 201 : 200).json({
+      success: true,
+      ...result
+    });
+  } catch (error) {
+    console.error("Account initialization error:", error);
+    return res.status(500).json({ msg: "Unable to finish account setup. Please try again." });
+  }
+});
+
+
+// ======================================================
 // REGISTER
 // ======================================================
 
