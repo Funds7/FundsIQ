@@ -250,6 +250,7 @@ async function verifyFirebaseToken(
 const COIN_PURCHASES = {
   "GST CBT Practice": 10,
   "Exam Attempt": 10,
+  "Quiz Attempt": 10,
   "Practice Attempt": 10,
   "Leaderboard Access": 50
 };
