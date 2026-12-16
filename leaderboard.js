@@ -15,7 +15,6 @@ import {
 let allUsers = [];
 let currentField = "totalScore";
 
-const FREE_USER_LIMIT = 10;
 
 
 // ========================================
@@ -141,26 +140,14 @@ function setPodium(position, user, currentUser) {
     }
 
 
-    // Free users must not see themselves,
-    // even if they are in the Top 3.
-    if (
-        currentUser &&
-        user.id === currentUser.id &&
-        !isPremiumUser(currentUser)
-    ) {
+    // Everyone can see the top-three names.
+    // Only Premium users can see their points.
+    nameElement.innerText = user.name || "Anonymous";
 
-        nameElement.innerText = "Private";
-        scoreElement.innerText = "Ranking hidden";
+    scoreElement.innerText = isPremiumUser(currentUser)
+        ? `${user[currentField] || 0} Points`
+        : "Points hidden";
 
-        return;
-    }
-
-
-    nameElement.innerText =
-        user.name || "Anonymous";
-
-    scoreElement.innerText =
-        `${user[currentField] || 0} Points`;
 }
 
 
@@ -178,108 +165,46 @@ function showLeaderboard(currentUser, isPremium) {
     list.innerHTML = "";
 
 
-    let visibleUsers;
-
-
     if (isPremium) {
 
-        // Premium users see the full leaderboard
-        // after the Top 3.
-        visibleUsers = allUsers.slice(3);
+        // Premium users see all rankings after the podium.
+        const visibleUsers = allUsers.slice(3);
 
-    } else {
-
-        // Free users see only a limited number
-        // and can never see themselves.
-        visibleUsers = allUsers
-            .slice(3)
-            .filter(user => {
-
-                return !currentUser ||
-                    user.id !== currentUser.id;
-
-            })
-            .slice(0, FREE_USER_LIMIT);
-    }
-
-
-    if (visibleUsers.length === 0) {
-
-        list.innerHTML = `
-            <div class="leader-empty">
-                No more rankings to display.
-            </div>
-        `;
-
-    } else {
+        if (visibleUsers.length === 0) {
+            list.innerHTML = `
+                <div class="leader-empty">
+                    No more rankings to display.
+                </div>
+            `;
+            return;
+        }
 
         visibleUsers.forEach(user => {
-
-            const realRank =
-                allUsers.findIndex(
-                    u => u.id === user.id
-                ) + 1;
-
-
-            const card =
-                document.createElement("div");
-
+            const realRank = allUsers.findIndex(u => u.id === user.id) + 1;
+            const card = document.createElement("div");
             card.className = "leader-card";
-
-
             card.innerHTML = `
-
-                <div class="rank-number">
-                    ${realRank}
-                </div>
-
+                <div class="rank-number">${realRank}</div>
                 <div class="leader-info">
-
-                    <div class="leader-name">
-                        ${escapeHTML(
-                            user.name || "Anonymous"
-                        )}
-                    </div>
-
-                    <div class="leader-score">
-                        ${user[currentField] || 0} Points
-                    </div>
-
+                    <div class="leader-name">${escapeHTML(user.name || "Anonymous")}</div>
+                    <div class="leader-score">${user[currentField] || 0} Points</div>
                 </div>
-
             `;
-
-
             list.appendChild(card);
-
         });
+        return;
     }
 
-
-    // Free user message
-    if (!isPremium) {
-
-        const premiumMessage =
-            document.createElement("div");
-
-        premiumMessage.className =
-            "premium-hint";
-
-        premiumMessage.innerHTML = `
-
-            <strong>
-                Premium required for your ranking
-            </strong>
-
+    // Free users only see the top-three podium.
+    list.innerHTML = `
+        <div class="premium-hint">
+            <strong>Unlock the full leaderboard</strong>
             <span>
-                Upgrade to Premium to see your own
-                position and access the full leaderboard.
+                See every student's ranking, points and your exact position
+                with Premium.
             </span>
-
-        `;
-
-        list.appendChild(premiumMessage);
-    }
+        </div>
+    `;
 }
 
 
@@ -410,9 +335,8 @@ function showPersonalRank(currentUser, isPremium) {
                 </h2>
 
                 <p>
-                    Purchase Premium to see your
-                    exact ranking and access the
-                    full leaderboard.
+                    See every student's points, the full rankings
+                    and your exact position with Premium.
                 </p>
 
             </div>
