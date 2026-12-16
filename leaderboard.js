@@ -1,16 +1,10 @@
-import { auth, db } from "./firebase.js";
-
-import {
-    collection,
-    query,
-    orderBy,
-    getDocs
-} from "https://www.gstatic.com/firebasejs/12.16.0/firebase-firestore.js";
+import { auth } from "./firebase.js";
 
 import {
     onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/12.16.0/firebase-auth.js";
 
+const API_BASE = "https://fundsiq-staging-api.onrender.com";
 
 let allUsers = [];
 let currentField = "totalScore";
@@ -18,65 +12,62 @@ let currentField = "totalScore";
 
 
 // ========================================
-// LOAD LEADERBOARD
+// LOAD LEADERBOARD THROUGH SECURE API
 // ========================================
 
 async function loadLeaderboard() {
-
     try {
+        const user = auth.currentUser;
+        if (!user) return;
 
-        const q = query(
-            collection(db, "users"),
-            orderBy(currentField, "desc")
+        const token = await user.getIdToken();
+        const response = await fetch(
+            API_BASE + "/api/leaderboard?field=" + encodeURIComponent(currentField),
+            {
+                method: "GET",
+                headers: {
+                    Authorization: "Bearer " + token
+                }
+            }
         );
 
-        const snap = await getDocs(q);
+        const data = await response.json().catch(() => ({}));
 
-        allUsers = [];
+        if (!response.ok || data.success !== true) {
+            const error = new Error(data.msg || "Unable to load leaderboard.");
+            error.code = data.code || "http_" + response.status;
+            throw error;
+        }
 
-        snap.forEach(doc => {
+        allUsers = Array.isArray(data.users)
+            ? data.users.map(item => ({
+                id: item.id,
+                name: item.name || "Anonymous",
+                [currentField]: Number(item.score || 0)
+            }))
+            : [];
 
-            allUsers.push({
-                id: doc.id,
-                ...doc.data()
-            });
-
-        });
+        const currentUser = data.viewer || {
+            id: user.uid,
+            premium: data.premium === true
+        };
+        const isPremium = data.premium === true;
 
         if (allUsers.length === 0) {
             showEmptyLeaderboard();
+            showPersonalRank(currentUser, isPremium);
             return;
         }
 
-        const user = auth.currentUser;
-
-        const currentUser = user
-            ? allUsers.find(u => u.id === user.uid)
-            : null;
-
-        const isPremium = isPremiumUser(currentUser);
-
-
-        // Top 3
         showTopThree(currentUser);
-
-
-        // Rankings
         showLeaderboard(currentUser, isPremium);
-
-
-        // Personal ranking
         showPersonalRank(currentUser, isPremium);
 
     } catch (error) {
-
         console.error("Leaderboard error:", error);
 
-        const list =
-            document.getElementById("leaderboard-list");
-
+        const list = document.getElementById("leaderboard-list");
         if (list) {
-
             const errorCode = error?.code || "unknown";
             list.innerHTML = `
                 <div class="leader-empty">
@@ -95,6 +86,7 @@ async function loadLeaderboard() {
 
 // ========================================
 // PREMIUM CHECK
+
 // ========================================
 
 function isPremiumUser(user) {
