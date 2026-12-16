@@ -116,7 +116,7 @@ if (signupBtn) {
             else if (error.code === "auth/weak-password") message = "Please use a password with at least 6 characters.";
             else if (error.code === "auth/invalid-email") message = "Please enter a valid email address.";
             else if (auth.currentUser && localStorage.getItem(PENDING_KEY)) {
-                message += "\n\nYour login is محفوظ on this device. Return to this page and tap Retry Account Setup when your connection is stable.";
+                message += "\n\nYour account sign-in is still active on this device. Return to this page and tap Retry Account Setup when your connection is stable.";
             }
             await showModal({ type: "error", title: "Account Setup Needs Another Try", message });
         } finally {
