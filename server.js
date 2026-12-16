@@ -32,27 +32,42 @@ app.use(express.json());
 // FIREBASE ADMIN
 // ======================================================
 
+// Render staging can provide the service account as a secret environment
+// variable. Production may continue using its existing mounted secret file.
 const serviceAccountPath =
+  process.env.FIREBASE_SERVICE_ACCOUNT_PATH ||
   "/etc/secrets/firebase-service-account.json";
 
-if (!fs.existsSync(serviceAccountPath)) {
-  console.error(
-    "Firebase service account file not found"
-  );
+let serviceAccount;
 
+try {
+  serviceAccount = process.env.FIREBASE_SERVICE_ACCOUNT_JSON
+    ? JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_JSON)
+    : JSON.parse(fs.readFileSync(serviceAccountPath, "utf8"));
+} catch (error) {
+  console.error("Firebase service account is missing or invalid.");
   process.exit(1);
 }
 
-const serviceAccount = JSON.parse(
-  fs.readFileSync(
-    serviceAccountPath,
-    "utf8"
-  )
-);
+const expectedFirebaseProject =
+  process.env.FIREBASE_PROJECT_ID || "";
+
+if (
+  expectedFirebaseProject &&
+  serviceAccount.project_id !== expectedFirebaseProject
+) {
+  console.error(
+    "Firebase project mismatch. Expected " +
+    expectedFirebaseProject +
+    " but received " +
+    String(serviceAccount.project_id || "unknown")
+  );
+  process.exit(1);
+}
 
 admin.initializeApp({
-  credential:
-    admin.credential.cert(serviceAccount)
+  credential: admin.credential.cert(serviceAccount),
+  projectId: expectedFirebaseProject || serviceAccount.project_id
 });
 
 const db =
@@ -98,13 +113,18 @@ const ADMIN_EMAILS = (process.env.ADMIN_EMAILS || "")
   .filter(Boolean);
 
 const FRONTEND_URL =
+  process.env.FRONTEND_URL ||
   "https://funds7.github.io/FundsIQ/";
 
+const PUBLIC_API_URL =
+  (process.env.PUBLIC_API_URL || process.env.RENDER_EXTERNAL_URL ||
+    "https://fundsiq-api.onrender.com").replace(/\\/$/, "");
+
 const PAYSTACK_CALLBACK_URL =
-  "https://fundsiq-api.onrender.com/api/payments/paystack/callback";
+  PUBLIC_API_URL + "/api/payments/paystack/callback";
 
 const PAYSTACK_WEBHOOK_URL =
-  "https://fundsiq-api.onrender.com/api/payments/paystack/webhook";
+  PUBLIC_API_URL + "/api/payments/paystack/webhook";
 
 
 // ======================================================
