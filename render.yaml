@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: fundsiq-staging-api
+    runtime: node
+    branch: security/coin-spending-api
+    rootDir: .
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /
+    autoDeploy: false
+    envVars:
+      - key: NODE_ENV
+        value: staging
+      - key: FIREBASE_PROJECT_ID
+        value: fundsiq-staging
+      - key: FIREBASE_SERVICE_ACCOUNT_JSON
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: FRONTEND_URL
+        sync: false
+      - key: PAYSTACK_SECRET_KEY
+        sync: false
+      - key: ADMIN_EMAILS
+        sync: false
